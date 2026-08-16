@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>সৌরজগৎ এক্সপ্লোরার — নাসা 3D ট্র্যাকার</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #05060b;
+    --panel: #0b1020;
+    --panel-2: #0f1526;
+    --border: #1c2540;
+    --border-soft: #17203670;
+    --text: #eef1fb;
+    --muted: #8790ad;
+    --accent: #38bdf8;
+    --accent-glow: rgba(56,189,248,0.35);
+    --rail-line: #24304f;
+    --radius: 14px;
+    --ease: cubic-bezier(.22,.9,.32,1);
+
+    --c-sun: #fbbf24;
+    --c-mercury: #b8b0a6;
+    --c-venus: #eccd93;
+    --c-earth: #4fb0e8;
+    --c-mars: #e2653b;
+    --c-jupiter: #d9b48f;
+    --c-saturn: #e8d3a0;
+    --c-uranus: #8fd8e0;
+    --c-neptune: #5b7fe0;
+    --c-pluto: #b7c3d6;
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html, body{ height:100%; }
+
+  body{
+    font-family:'Noto Sans Bengali','Space Grotesk',system-ui,sans-serif;
+    background:
+      radial-gradient(ellipse 110% 70% at 12% -10%, #14213f4d 0%, transparent 55%),
+      radial-gradient(ellipse 90% 60% at 95% 105%, #3a1f4a4d 0%, transparent 50%),
+      var(--bg);
+    color:var(--text);
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    overflow:hidden;
+    position:relative;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, #ffffff50 50%, transparent 51%),
+      radial-gradient(1px 1px at 78% 28%, #ffffff3a 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 58% 72%, #ffffff33 50%, transparent 51%),
+      radial-gradient(1px 1px at 32% 88%, #ffffff42 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 82%, #ffffff2e 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 44% 12%, #ffffff3c 50%, transparent 51%),
+      radial-gradient(1px 1px at 22% 52%, #ffffff2e 50%, transparent 51%);
+    background-repeat:repeat;
+    background-size:600px 600px;
+    opacity:0.5;
+    will-change:auto;
+  }
+
+  /* ---------- header / brand ---------- */
+  header{
+    position:relative; z-index:2;
+    background:linear-gradient(180deg, #0a0f1ef2 0%, #0a0f1ecc 100%);
+    backdrop-filter:blur(10px);
+    padding:16px 24px 12px;
+    border-bottom:1px solid var(--border-soft);
+  }
+
+  .brand-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+
+  .brand{ display:flex; align-items:center; gap:12px; }
+
+  .brand-mark{
+    width:38px; height:38px;
+    border-radius:50%;
+    flex-shrink:0;
+    background:
+      radial-gradient(circle at 35% 30%, #fff7dc 0%, #fbbf24 35%, #b5670f 100%);
+    box-shadow:0 0 20px rgba(251,191,36,0.45);
+    position:relative;
+  }
+  .brand-mark::after{
+    content:"";
+    position:absolute;
+    inset:-7px;
+    border:1px solid #38bdf855;
+    border-radius:50%;
+    transform:rotate(-18deg);
+  }
+
+  header h1{
+    font-family:'Space Grotesk','Noto Sans Bengali',sans-serif;
+    font-size:1.08rem;
+    font-weight:600;
+    letter-spacing:0.2px;
+    line-height:1.3;
+  }
+  header h1 span{
+    display:block;
+    font-size:0.72rem;
+    font-weight:400;
+    color:var(--muted);
+    margin-top:2px;
+  }
+
+  .header-actions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+  .scale-note{
+    font-size:0.72rem;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+  }
+  .scale-note .live-dot{
+    width:7px; height:7px; border-radius:50%;
+    background:#4ade80; box-shadow:0 0 8px #4ade80;
+    animation:pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+
+  .compass-toggle{
+    display:flex; align-items:center; gap:6px;
+    background:var(--panel); border:1px solid var(--border);
+    color:var(--text); font-family:inherit; font-size:0.8rem; font-weight:500;
+    padding:7px 13px; border-radius:9px; cursor:pointer;
+    transition:background .2s var(--ease), border-color .2s var(--ease), transform .15s var(--ease);
+  }
+  .compass-toggle:hover{ background:#141d34; border-color:#2c3a60; }
+  .compass-toggle:active{ transform:scale(0.97); }
+  .compass-toggle.on{ background:linear-gradient(135deg, var(--accent) 0%, #7dd3fc 100%); color:#04121e; border-color:transparent; }
+
+  /* ---------- orbit rail nav ---------- */
+  .orbit-rail{
+    position:relative;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding:6px 6px 10px;
+    scrollbar-width:thin;
+  }
+  .orbit-rail::-webkit-scrollbar{ height:6px; }
+  .orbit-rail::-webkit-scrollbar-thumb{ background:#26314f; border-radius:4px; }
+
+  .orbit-track{
+    position:relative;
+    display:flex;
+    align-items:flex-end;
+    gap:0;
+    min-width:max-content;
+    padding:22px 12px 0;
+  }
+
+  .orbit-track::before{
+    content:"";
+    position:absolute;
+    left:12px; right:12px; top:38px;
+    height:1px;
+    background:linear-gradient(90deg, transparent, var(--rail-line) 6%, var(--rail-line) 94%, transparent);
+  }
+
+  .orbit-stop{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    background:transparent;
+    border:none;
+    cursor:pointer;
+    font-family:inherit;
+    padding:0 16px;
+    flex-shrink:0;
+  }
+
+  .orbit-stop .dot{
+    width:14px; height:14px;
+    border-radius:50%;
+    background:var(--dot-color, var(--muted));
+    box-shadow:0 0 0 4px var(--bg), 0 0 0 5px var(--rail-line);
+    transition:transform .3s var(--ease), box-shadow .3s var(--ease);
+  }
+
+  .orbit-stop .label{
+    font-size:0.78rem;
+    color:var(--muted);
+    font-weight:500;
+    transition:color .25s var(--ease), transform .25s var(--ease);
+    white-space:nowrap;
+  }
+
+  .orbit-stop .idx{
+    font-size:0.62rem;
+    color:#525f80;
+    font-variant-numeric:tabular-nums;
+  }
+
+  .orbit-stop:hover .dot{ transform:scale(1.15); }
+  .orbit-stop:hover .label{ color:var(--text); }
+
+  .orbit-stop.active .dot{
+    transform:scale(1.35);
+    box-shadow:0 0 0 4px var(--bg), 0 0 0 6px var(--dot-color, var(--accent)), 0 0 16px var(--dot-color, var(--accent));
+  }
+  .orbit-stop.active .label{
+    color:var(--text);
+    font-weight:600;
+    transform:translateY(-1px);
+  }
+
+  .orbit-stop:focus-visible{ outline:none; }
+  .orbit-stop:focus-visible .dot{ outline:2px solid var(--accent); outline-offset:4px; }
+
+  /* ---------- compass drawer ---------- */
+  .compass-drawer{
+    position:relative; z-index:2;
+    max-height:0;
+    overflow:hidden;
+    background:#0a0f1ef2;
+    border-bottom:1px solid transparent;
+    transition:max-height .38s var(--ease), border-color .38s var(--ease);
+  }
+  .compass-drawer.open{
+    max-height:280px;
+    border-bottom-color:var(--border-soft);
+  }
+  .compass-inner{
+    display:flex;
+    align-items:center;
+    gap:22px;
+    padding:18px 24px;
+    flex-wrap:wrap;
+  }
+
+  .compass-rose-wrap{
+    position:relative;
+    width:150px; height:150px;
+    flex-shrink:0;
+  }
+  .compass-rose{
+    width:100%; height:100%;
+    transition:transform .12s linear;
+    will-change:transform;
+  }
+  .target-arrow{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .12s linear;
+    will-change:transform;
+    pointer-events:none;
+  }
+
+  .compass-readout{ display:flex; flex-direction:column; gap:6px; min-width:220px; }
+  .compass-readout .row{ font-size:0.82rem; color:var(--muted); display:flex; gap:8px; }
+  .compass-readout .row strong{ color:var(--text); font-weight:600; }
+  .compass-status{ font-size:0.78rem; color:var(--muted); max-width:320px; line-height:1.6; }
+
+  .compass-enable{
+    display:inline-flex; align-items:center; gap:8px;
+    padding:9px 18px; border-radius:10px;
+    background:linear-gradient(135deg, var(--accent) 0%, #7dd3fc 100%);
+    color:#04121e; font-weight:600; font-size:0.85rem;
+    border:none; cursor:pointer; font-family:inherit;
+    transition:transform .15s var(--ease), box-shadow .25s var(--ease);
+    box-shadow:0 4px 16px var(--accent-glow);
+    align-self:flex-start;
+  }
+  .compass-enable:hover{ transform:translateY(-1px); }
+  .compass-enable:disabled{ opacity:0.55; cursor:default; transform:none; }
+
+  .horizon-tag{
+    display:inline-block; padding:2px 9px; border-radius:20px;
+    font-size:0.7rem; font-weight:600; margin-top:4px;
+  }
+  .horizon-tag.up{ background:#0f3d2a; color:#4ade80; }
+  .horizon-tag.down{ background:#3d1f1f; color:#f87171; }
+
+  /* ---------- viewer ---------- */
+  .viewer-container{ position:relative; z-index:1; flex:1; width:100%; min-height:0; }
+
+  .frame-wrap{
+    position:absolute; inset:0;
+    opacity:0; visibility:hidden;
+    transition:opacity .4s var(--ease);
+    pointer-events:none;
+    contain:layout paint size;
+  }
+  .frame-wrap.active{ opacity:1; visibility:visible; pointer-events:auto; }
+
+  iframe{ width:100%; height:100%; border:none; display:block; background:#05060b; }
+
+  .status-layer{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at center, #0c1526 0%, #05060b 100%);
+    transition:opacity .35s var(--ease), visibility .35s var(--ease);
+    z-index:3; text-align:center; padding:24px;
+  }
+  .frame-wrap.loaded .status-layer.is-loading{ opacity:0; visibility:hidden; pointer-events:none; }
+  .frame-wrap:not(.loaded) .status-layer.is-loading{ opacity:1; visibility:visible; }
+  .status-layer.is-fallback{ opacity:0; visibility:hidden; pointer-events:none; }
+  .frame-wrap.show-fallback .status-layer.is-fallback{ opacity:1; visibility:visible; pointer-events:auto; }
+  .frame-wrap.show-fallback .status-layer.is-loading{ opacity:0; visibility:hidden; }
+
+  .orbit-spinner{
+    width:54px; height:54px; border-radius:50%;
+    border:2px solid #1e2a45;
+    border-top-color:var(--spin-color, var(--accent));
+    border-right-color:#818cf8;
+    animation:spin .9s linear infinite;
+    margin:0 auto 18px;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .status-title{
+    font-family:'Space Grotesk','Noto Sans Bengali',sans-serif;
+    font-size:1rem; font-weight:600; margin-bottom:6px; color:var(--text);
+  }
+  .status-sub{ font-size:0.85rem; color:var(--muted); max-width:340px; line-height:1.6; margin:0 auto; }
+
+  .fallback-icon{
+    width:52px; height:52px; border-radius:14px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.4rem; background:#3f1f2a; border:1px solid #5c2a38;
+    margin:0 auto 16px;
+  }
+
+  .open-link{
+    display:inline-flex; align-items:center; gap:8px;
+    margin-top:18px; padding:10px 20px; border-radius:10px;
+    background:linear-gradient(135deg, var(--accent) 0%, #7dd3fc 100%);
+    color:#04121e; font-weight:600; font-size:0.88rem; text-decoration:none;
+    transition:transform .15s var(--ease), box-shadow .25s var(--ease);
+    box-shadow:0 4px 16px var(--accent-glow);
+  }
+  .open-link:hover{ transform:translateY(-1px); box-shadow:0 6px 22px var(--accent-glow); }
+
+  /* ---------- footer strip ---------- */
+  .info-strip{
+    position:relative; z-index:2;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:9px 24px;
+    background:#0a0f1ef2;
+    border-top:1px solid var(--border-soft);
+    font-size:0.8rem; color:var(--muted);
+    flex-wrap:wrap;
+  }
+  .info-strip strong{ color:var(--text); font-weight:600; }
+  .kbd-hint{ font-size:0.72rem; color:#5c6889; }
+  .kbd-hint kbd{
+    background:#151d34; border:1px solid #263255; border-radius:4px;
+    padding:1px 6px; font-family:inherit; font-size:0.7rem; color:#aab4d4;
+  }
+
+  @media (max-width:720px){
+    header{ padding:12px 14px 10px; }
+    header h1{ font-size:0.92rem; }
+    .info-strip{ padding:8px 14px; font-size:0.72rem; }
+    .kbd-hint{ display:none; }
+    .compass-inner{ padding:16px 14px; gap:16px; }
+    .compass-rose-wrap{ width:120px; height:120px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <div class="brand-row">
+      <div class="brand">
+        <div class="brand-mark"></div>
+        <h1>সৌরজগৎ এক্সপ্লোরার<span>সূর্য থেকে প্লুটো — নাসা Eyes-এর লাইভ 3D মডেল</span></h1>
+      </div>
+      <div class="header-actions">
+        <button class="compass-toggle" id="compassToggle" type="button">🧭 দিক নির্দেশনা</button>
+        <div class="scale-note"><span class="live-dot"></span> উৎস: eyes.nasa.gov</div>
+      </div>
+    </div>
+
+    <div class="orbit-rail">
+      <div class="orbit-track" id="orbitTrack" role="tablist" aria-label="সৌরজগতের বস্তু নির্বাচন করুন"></div>
+    </div>
+  </header>
+
+  <div class="compass-drawer" id="compassDrawer">
+    <div class="compass-inner">
+      <div class="compass-rose-wrap">
+        <svg class="compass-rose" id="compassRose" viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="70" fill="#0f1526" stroke="#26314f" stroke-width="1.5"/>
+          <circle cx="75" cy="75" r="52" fill="none" stroke="#1c2540" stroke-width="1"/>
+          <g font-family="Space Grotesk, sans-serif" font-size="12" font-weight="700" fill="#aab4d4" text-anchor="middle">
+            <text x="75" y="20">N</text>
+            <text x="130" y="79">E</text>
+            <text x="75" y="139">S</text>
+            <text x="20" y="79">W</text>
+          </g>
+          <g stroke="#26314f" stroke-width="1">
+            <line x1="75" y1="10" x2="75" y2="140"/>
+            <line x1="10" y1="75" x2="140" y2="75"/>
+          </g>
+        </svg>
+        <div class="target-arrow" id="targetArrow">
+          <svg width="150" height="150" viewBox="0 0 150 150">
+            <g id="arrowGroup" transform="rotate(0 75 75)">
+              <line x1="75" y1="75" x2="75" y2="26" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+              <polygon points="75,14 68,30 82,30" fill="var(--accent)"/>
+              <circle cx="75" cy="75" r="5" fill="var(--accent)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="compass-readout" id="compassReadout">
+        <div class="status-sub compass-status" id="compassStatus">
+          ডিভাইসের কম্পাস ও লোকেশন চালু করলে বর্তমান আকাশে নির্বাচিত বস্তুটি কোন দিকে আছে তা দেখাবে। এর জন্য ইন্টারনেট (লোকেশন) ও সেন্সর — দুটোরই অনুমতি প্রয়োজন।
+        </div>
+        <button class="compass-enable" id="compassEnable" type="button">📍 লোকেশন ও কম্পাস চালু করুন</button>
+        <div class="row" id="rowBearing" style="display:none">দিক: <strong id="valBearing">—</strong></div>
+        <div class="row" id="rowAlt" style="display:none">উচ্চতা কোণ: <strong id="valAlt">—</strong> <span class="horizon-tag" id="horizonTag"></span></div>
+        <div class="row" id="rowLoc" style="display:none">অবস্থান: <strong id="valLoc">—</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="viewer-container" id="viewerContainer"></div>
+
+  <div class="info-strip">
+    <div id="currentLabel">বর্তমান দৃশ্য: <strong>সূর্য</strong></div>
+    <div class="kbd-hint"><kbd>←</kbd> <kbd>→</kbd> দিয়ে ঘুরে দেখুন</div>
+  </div>
+
+<script>
+  const BODIES = [
+    { key:'sun',     name:'সূর্য',      icon:'☀️', color:'var(--c-sun)',     url:'https://eyes.nasa.gov/apps/solar-system/#/sun' },
+    { key:'mercury', name:'বুধ',        icon:'☿',  color:'var(--c-mercury)', url:'https://eyes.nasa.gov/apps/solar-system/#/mercury' },
+    { key:'venus',   name:'শুক্র',      icon:'♀️', color:'var(--c-venus)',   url:'https://eyes.nasa.gov/apps/solar-system/#/venus' },
+    { key:'earth',   name:'পৃথিবী',    icon:'🌍', color:'var(--c-earth)',   url:'https://eyes.nasa.gov/apps/solar-system/#/earth' },
+    { key:'mars',    name:'মঙ্গল',     icon:'🔴', color:'var(--c-mars)',    url:'https://eyes.nasa.gov/apps/solar-system/#/mars' },
+    { key:'jupiter', name:'বৃহস্পতি', icon:'🪐', color:'var(--c-jupiter)', url:'https://eyes.nasa.gov/apps/solar-system/#/jupiter' },
+    { key:'saturn',  name:'শনি',       icon:'🪐', color:'var(--c-saturn)',  url:'https://eyes.nasa.gov/apps/solar-system/#/saturn' },
+    { key:'uranus',  name:'ইউরেনাস',  icon:'⛢',  color:'var(--c-uranus)',  url:'https://eyes.nasa.gov/apps/solar-system/#/uranus' },
+    { key:'neptune', name:'নেপচুন',    icon:'♆',  color:'var(--c-neptune)', url:'https://eyes.nasa.gov/apps/solar-system/#/neptune' },
+    { key:'pluto',   name:'প্লুটো',    icon:'⚪', color:'var(--c-pluto)',   url:'https://eyes.nasa.gov/apps/solar-system/#/pluto' }
+  ];
+
+  const track = document.getElementById('orbitTrack');
+  const container = document.getElementById('viewerContainer');
+  const currentLabel = document.getElementById('currentLabel');
+  const FALLBACK_TIMEOUT = 9000;
+
+  const wraps = {};        // key -> { wrap, iframe, loadingLayer, fallbackLayer, url, timer, loaded }
+  const stopButtons = {};
+  let activeIndex = 0;
+
+  BODIES.forEach((body, i) => {
+    // --- orbit rail stop ---
+    const stop = document.createElement('button');
+    stop.className = 'orbit-stop' + (i === 0 ? ' active' : '');
+    stop.style.setProperty('--dot-color', body.color);
+    stop.setAttribute('role', 'tab');
+    stop.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    stop.innerHTML = `
+      <span class="idx">${String(i).padStart(2,'0')}</span>
+      <span class="dot"></span>
+      <span class="label">${body.icon} ${body.name}</span>`;
+    stop.addEventListener('click', () => activate(i));
+    track.appendChild(stop);
+    stopButtons[body.key] = stop;
+
+    // --- viewer panel (iframe src is NOT set yet — lazy loaded on demand) ---
+    const wrap = document.createElement('div');
+    wrap.className = 'frame-wrap' + (i === 0 ? ' active' : '');
+
+    const iframe = document.createElement('iframe');
+    iframe.title = body.name;
+    iframe.allowFullscreen = true;
+    iframe.loading = 'lazy';
+    // src intentionally left blank until this panel is activated
+
+    const loadingLayer = document.createElement('div');
+    loadingLayer.className = 'status-layer is-loading';
+    loadingLayer.innerHTML = `
+      <div>
+        <div class="orbit-spinner" style="--spin-color:${body.color}"></div>
+        <div class="status-title">লোড হচ্ছে…</div>
+        <div class="status-sub">${body.name}-এর মডেলটি NASA Eyes থেকে আনা হচ্ছে।</div>
+      </div>`;
+
+    const fallbackLayer = document.createElement('div');
+    fallbackLayer.className = 'status-layer is-fallback';
+    fallbackLayer.innerHTML = `
+      <div>
+        <div class="fallback-icon">⚠️</div>
+        <div class="status-title">এখানে সরাসরি দেখানো যাচ্ছে না</div>
+        <div class="status-sub">নিরাপত্তার কারণে NASA Eyes অন্য সাইটের ভেতরে (iframe) খুলতে না-ও দিতে পারে। সরাসরি NASA-এর সাইটে দেখুন।</div>
+        <a class="open-link" href="${body.url}" target="_blank" rel="noopener noreferrer">↗ নতুন ট্যাবে খুলুন</a>
+      </div>`;
+
+    wrap.appendChild(iframe);
+    wrap.appendChild(loadingLayer);
+    wrap.appendChild(fallbackLayer);
+    container.appendChild(wrap);
+
+    wraps[body.key] = { wrap, iframe, url: body.url, timer: null, loaded: false, started: false };
+  });
+
+  // Loads (or reloads) the iframe for a body only when its panel becomes active.
+  // Inactive panels are unloaded back to about:blank so their WebGL scenes stop
+  // competing for GPU time in the background — this is what was causing the
+  // sluggish, low framerate feel.
+  function loadBody(key){
+    const entry = wraps[key];
+    if (entry.started) return;
+    entry.started = true;
+    entry.wrap.classList.remove('loaded', 'show-fallback');
+    entry.iframe.src = entry.url;
+
+    const onLoad = () => {
+      entry.loaded = true;
+      entry.wrap.classList.add('loaded');
+    };
+    entry.iframe.addEventListener('load', onLoad, { once:true });
+
+    entry.timer = setTimeout(() => {
+      if (!entry.loaded) entry.wrap.classList.add('show-fallback');
+    }, FALLBACK_TIMEOUT);
+  }
+
+  function unloadBody(key){
+    const entry = wraps[key];
+    if (!entry.started) return;
+    clearTimeout(entry.timer);
+    entry.iframe.src = 'about:blank';
+    entry.started = false;
+    entry.loaded = false;
+    entry.wrap.classList.remove('loaded', 'show-fallback');
+  }
+
+  function activate(i){
+    const prevBody = BODIES[activeIndex];
+    activeIndex = i;
+    const body = BODIES[i];
+
+    Object.values(wraps).forEach(e => e.wrap.classList.remove('active'));
+    wraps[body.key].wrap.classList.add('active');
+    loadBody(body.key);
+    if (prevBody && prevBody.key !== body.key) unloadBody(prevBody.key);
+
+    Object.values(stopButtons).forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+    stopButtons[body.key].classList.add('active');
+    stopButtons[body.key].setAttribute('aria-selected','true');
+    stopButtons[body.key].scrollIntoView({ behavior:'smooth', inline:'center', block:'nearest' });
+
+    currentLabel.innerHTML = `বর্তমান দৃশ্য: <strong>${body.icon} ${body.name}</strong>`;
+    refreshCompassTarget();
+  }
+
+  loadBody(BODIES[0].key); // load only the first, visible panel on page load
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') activate(Math.min(activeIndex + 1, BODIES.length - 1));
+    if (e.key === 'ArrowLeft') activate(Math.max(activeIndex - 1, 0));
+  });
+
+  /* =========================================================
+     SKY COMPASS
+     Uses the device's geolocation (network/GPS) and orientation
+     sensor to point toward where the selected body actually is
+     in the real sky right now. Positions are computed locally
+     with standard low-precision Keplerian orbital elements
+     (Sun/Moon/planets) — accurate to roughly a degree, which is
+     plenty for "which way do I look" guidance.
+  ========================================================= */
+
+  const compassToggle = document.getElementById('compassToggle');
+  const compassDrawer = document.getElementById('compassDrawer');
+  const compassEnable = document.getElementById('compassEnable');
+  const compassStatus = document.getElementById('compassStatus');
+  const arrowGroup = document.getElementById('arrowGroup');
+  const compassRose = document.getElementById('compassRose');
+  const rowBearing = document.getElementById('rowBearing');
+  const rowAlt = document.getElementById('rowAlt');
+  const rowLoc = document.getElementById('rowLoc');
+  const valBearing = document.getElementById('valBearing');
+  const valAlt = document.getElementById('valAlt');
+  const valLoc = document.getElementById('valLoc');
+  const horizonTag = document.getElementById('horizonTag');
+
+  let compassActive = false;
+  let userLat = null, userLon = null;
+  let deviceHeading = null;     // degrees, 0 = true north
+  let lastAzimuth = null, lastAltitude = null;
+  let rafPending = false;
+
+  compassToggle.addEventListener('click', () => {
+    const open = compassDrawer.classList.toggle('open');
+    compassToggle.classList.toggle('on', open);
+    if (open && window.isSecureContext === false) {
+      compassStatus.textContent = 'এই উইন্ডোটি HTTPS নয় বলে লোকেশন/কম্পাস কাজ নাও করতে পারে। ফাইলটি সরাসরি ব্রাউজারে খুলে চেষ্টা করুন, অথবা HTTPS হোস্টিং থেকে খুলুন।';
+    }
+  });
+
+  const GEO_ERROR_MESSAGES = {
+    1: 'লোকেশন অনুমতি দেওয়া হয়নি — ব্রাউজারের ঠিকানা বারের 🔒 আইকনে গিয়ে লোকেশন অনুমতি "Allow" করে আবার চেষ্টা করুন।',
+    2: 'লোকেশন পাওয়া যাচ্ছে না (POSITION_UNAVAILABLE) — GPS/ওয়াইফাই চালু আছে কিনা দেখুন।',
+    3: 'লোকেশন অনুরোধ সময় শেষ হয়ে গেছে — আবার চেষ্টা করুন।'
+  };
+
+  compassEnable.addEventListener('click', async () => {
+    compassEnable.disabled = true;
+    compassEnable.textContent = 'অনুমতি চাওয়া হচ্ছে…';
+
+    // Compass/geolocation only work in a secure context (https:// or localhost).
+    // A file opened directly as file:// or embedded in a sandboxed preview will
+    // block both APIs — this is the most common reason nothing happens.
+    if (window.isSecureContext === false) {
+      compassStatus.textContent = 'এই ব্রাউজার/উইন্ডোটি নিরাপদ (HTTPS) নয় বলে লোকেশন ও কম্পাস সেন্সর ব্লক করা আছে। ফাইলটি ডাউনলোড করে সরাসরি ফোনের ব্রাউজারে খুলুন, অথবা কোনো HTTPS সার্ভার/হোস্টিং থেকে খুলুন।';
+      compassEnable.disabled = false;
+      compassEnable.textContent = '📍 আবার চেষ্টা করুন';
+      return;
+    }
+
+    if (!('geolocation' in navigator)) {
+      compassStatus.textContent = 'এই ব্রাউজারে লোকেশন সাপোর্ট নেই।';
+      compassEnable.disabled = false;
+      compassEnable.textContent = '📍 আবার চেষ্টা করুন';
+      return;
+    }
+
+    // 1) Location (needs network/GPS)
+    try {
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy:true, timeout:10000 })
+      );
+      userLat = pos.coords.latitude;
+      userLon = pos.coords.longitude;
+      rowLoc.style.display = 'flex';
+      valLoc.textContent = `${userLat.toFixed(2)}°, ${userLon.toFixed(2)}°`;
+    } catch (err) {
+      compassStatus.textContent = GEO_ERROR_MESSAGES[err && err.code] || ('লোকেশন পাওয়া যায়নি: ' + (err && err.message ? err.message : 'অজানা কারণ') + '।');
+      compassEnable.disabled = false;
+      compassEnable.textContent = '📍 আবার চেষ্টা করুন';
+      return;
+    }
+
+    // 2) Device orientation (iOS needs an explicit permission prompt)
+    try {
+      if (typeof DeviceOrientationEvent === 'undefined') {
+        throw new Error('unsupported');
+      }
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') throw new Error('denied');
+      }
+      window.addEventListener('deviceorientationabsolute', onOrientation, true);
+      window.addEventListener('deviceorientation', onOrientation, true);
+      compassActive = true;
+      compassEnable.style.display = 'none';
+      rowBearing.style.display = 'flex';
+      rowAlt.style.display = 'flex';
+      compassStatus.textContent = 'ফোনটি সামনের দিকে সমতলভাবে ধরুন — তীরটি যেদিকে নির্দেশ করবে, বাস্তব আকাশে বস্তুটি সেদিকে আছে।';
+      startEphemerisLoop();
+
+      // Some Android browsers register the listener but never actually fire an
+      // event (no magnetometer, or permission silently ignored). Detect that
+      // and fall back to text-only guidance instead of leaving a dead arrow.
+      setTimeout(() => {
+        if (deviceHeading === null) {
+          compassStatus.textContent = 'এই ডিভাইস/ব্রাউজার থেকে কম্পাস সেন্সরের ডেটা পাওয়া যাচ্ছে না — নিচে হিসাব করা দিক (উত্তর থেকে ডিগ্রি) দেখানো হচ্ছে, ফোন ঘোরালে তীরটি নড়বে না।';
+        }
+      }, 2500);
+    } catch (err) {
+      compassActive = true; // still show computed azimuth as text even without a live sensor
+      compassEnable.style.display = 'none';
+      rowBearing.style.display = 'flex';
+      rowAlt.style.display = 'flex';
+      compassStatus.textContent = 'এই ডিভাইসে কম্পাস সেন্সর পাওয়া যায়নি বা অনুমতি দেওয়া হয়নি — নিচে হিসাব করা দিক (উত্তর থেকে ডিগ্রি) দেখানো হচ্ছে।';
+      startEphemerisLoop();
+    }
+  });
+
+  function onOrientation(e){
+    let heading = null;
+    if (typeof e.webkitCompassHeading === 'number') {
+      heading = e.webkitCompassHeading; // iOS: already true heading, clockwise from north
+    } else if (e.absolute === true && typeof e.alpha === 'number') {
+      heading = 360 - e.alpha;
+    } else if (typeof e.alpha === 'number') {
+      heading = 360 - e.alpha; // best-effort on devices without absolute orientation
+    }
+    if (heading === null || Number.isNaN(heading)) return;
+    deviceHeading = (heading + 360) % 360;
+    scheduleNeedleUpdate();
+  }
+
+  function scheduleNeedleUpdate(){
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      updateNeedle();
+    });
+  }
+
+  function updateNeedle(){
+    if (lastAzimuth === null) return;
+    // rose rotates opposite the device heading; arrow shows bearing to the body
+    const roseRotation = deviceHeading !== null ? -deviceHeading : 0;
+    const arrowRotation = deviceHeading !== null ? (lastAzimuth - deviceHeading) : lastAzimuth;
+    compassRose.style.transform = `rotate(${roseRotation}deg)`;
+    arrowGroup.setAttribute('transform', `rotate(${arrowRotation} 75 75)`);
+  }
+
+  function refreshCompassTarget(){
+    if (!compassActive || userLat === null) return;
+    const body = BODIES[activeIndex];
+    const { az, alt } = computeAltAz(body.key, new Date(), userLat, userLon);
+    lastAzimuth = az; lastAltitude = alt;
+    valBearing.textContent = `${az.toFixed(0)}° (${compassPoint(az)})`;
+    valAlt.textContent = `${alt.toFixed(0)}°`;
+    horizonTag.textContent = alt >= 0 ? 'দিগন্তের উপরে' : 'দিগন্তের নিচে';
+    horizonTag.className = 'horizon-tag ' + (alt >= 0 ? 'up' : 'down');
+    updateNeedle();
+  }
+
+  function startEphemerisLoop(){
+    refreshCompassTarget();
+    setInterval(refreshCompassTarget, 5000);
+  }
+
+  function compassPoint(deg){
+    const pts = ['উত্তর','উত্তর-পূর্ব','পূর্ব','দক্ষিণ-পূর্ব','দক্ষিণ','দক্ষিণ-পশ্চিম','পশ্চিম','উত্তর-পশ্চিম'];
+    return pts[Math.round(deg / 45) % 8];
+  }
+
+  /* ---- low-precision planetary position math (Keplerian elements, J2000) ---- */
+
+  const ELEMENTS = {
+    sun:     { N:[0,0],              i:[0,0],                w:[282.9404, 4.70935e-5],  a:[1.000000, 0],           e:[0.016709, -1.151e-9],  M:[356.0470, 0.9856002585] },
+    mercury: { N:[48.3313, 3.24587e-5], i:[7.0047, 5.00e-8],  w:[29.1241, 1.01444e-5],   a:[0.387098, 0],           e:[0.205635, 5.59e-10],   M:[168.6562, 4.0923344368] },
+    venus:   { N:[76.6799, 2.46590e-5], i:[3.3946, 2.75e-8],  w:[54.8910, 1.38374e-5],   a:[0.723330, 0],           e:[0.006773, -1.302e-9],  M:[48.0052, 1.6021302244] },
+    mars:    { N:[49.5574, 2.11081e-5], i:[1.8497, -1.78e-8], w:[286.5016, 2.92961e-5],  a:[1.523688, 0],           e:[0.093405, 2.516e-9],   M:[18.6021, 0.5240207766] },
+    jupiter: { N:[100.4542, 2.76854e-5],i:[1.3030, -1.557e-7],w:[273.8777, 1.64505e-5],  a:[5.20256, 0],            e:[0.048498, 4.469e-9],   M:[19.8950, 0.0830853001] },
+    saturn:  { N:[113.6634, 2.38980e-5],i:[2.4886, -1.081e-7],w:[339.3939, 2.97661e-5],  a:[9.55475, 0],            e:[0.055546, -9.499e-9],  M:[316.9670, 0.0334442282] },
+    uranus:  { N:[74.0005, 1.3978e-5], i:[0.7733, 1.9e-8],    w:[96.6612, 3.0565e-5],    a:[19.18171, -1.55e-8],    e:[0.047318, 7.45e-9],    M:[142.5905, 0.011725806] },
+    neptune: { N:[131.7806, 3.0173e-5],i:[1.7700, -2.55e-7],  w:[272.8461, -6.027e-6],   a:[30.05826, 3.313e-8],    e:[0.008606, 2.15e-9],    M:[260.2471, 0.005995147] },
+    pluto:   { N:[110.299, 0],         i:[17.16, 0],          w:[113.834, 0],            a:[39.482, 0],             e:[0.2488, 0],            M:[14.882, 0.003967812] }
+  };
+
+  function evalElem(pair, d){ return pair[0] + pair[1]*d; }
+  function rad(deg){ return deg*Math.PI/180; }
+  function deg(r){ return r*180/Math.PI; }
+  function norm360(x){ x = x % 360; return x < 0 ? x+360 : x; }
+
+  function daysSinceJ2000(date){
+    return (date.getTime() - Date.UTC(2000,0,1,12,0,0)) / 86400000;
+  }
+
+  function keplerSolve(Mdeg, e){
+    let M = rad(Mdeg);
+    let E = M + e*Math.sin(M)*(1 + e*Math.cos(M));
+    for (let k=0;k<6;k++){
+      const dE = (E - e*Math.sin(E) - M) / (1 - e*Math.cos(E));
+      E -= dE;
+    }
+    return E; // radians
+  }
+
+  function heliocentric(key, d){
+    const el = ELEMENTS[key];
+    const N = rad(norm360(evalElem(el.N, d)));
+    const i = rad(evalElem(el.i, d));
+    const w = rad(norm360(evalElem(el.w, d)));
+    const a = evalElem(el.a, d);
+    const e = evalElem(el.e, d);
+    const M = norm360(evalElem(el.M, d));
+    const E = keplerSolve(M, e);
+
+    const xv = a*(Math.cos(E) - e);
+    const yv = a*(Math.sqrt(1-e*e)*Math.sin(E));
+    const v = Math.atan2(yv, xv);
+    const r = Math.sqrt(xv*xv + yv*yv);
+    const vw = v + w;
+
+    const xh = r*(Math.cos(N)*Math.cos(vw) - Math.sin(N)*Math.sin(vw)*Math.cos(i));
+    const yh = r*(Math.sin(N)*Math.cos(vw) + Math.cos(N)*Math.sin(vw)*Math.cos(i));
+    const zh = r*(Math.sin(vw)*Math.sin(i));
+    return { xh, yh, zh };
+  }
+
+  function computeAltAz(key, date, lat, lon){
+    const d = daysSinceJ2000(date);
+    const sun = heliocentric('sun', d); // Earth's heliocentric position, negated
+    let xg, yg, zg;
+
+    if (key === 'sun') {
+      xg = sun.xh; yg = sun.yh; zg = sun.zh;
+    } else {
+      const p = heliocentric(key, d);
+      xg = p.xh + sun.xh;
+      yg = p.yh + sun.yh;
+      zg = p.zh + sun.zh;
+    }
+
+    const ecl = rad(23.4406 - 3.563e-7*d);
+    const xe = xg;
+    const ye = yg*Math.cos(ecl) - zg*Math.sin(ecl);
+    const ze = yg*Math.sin(ecl) + zg*Math.cos(ecl);
+
+    const ra = norm360(deg(Math.atan2(ye, xe)));
+    const dec = deg(Math.atan2(ze, Math.sqrt(xe*xe + ye*ye)));
+
+    const gmst = norm360(280.46061837 + 360.98564736629*d);
+    const lst = norm360(gmst + lon);
+    let ha = norm360(lst - ra);
+    if (ha > 180) ha -= 360;
+
+    const latR = rad(lat), decR = rad(dec), haR = rad(ha);
+    const sinAlt = Math.sin(decR)*Math.sin(latR) + Math.cos(decR)*Math.cos(latR)*Math.cos(haR);
+    const alt = deg(Math.asin(Math.max(-1, Math.min(1, sinAlt))));
+
+    const y = -Math.sin(haR)*Math.cos(decR);
+    const x = Math.cos(latR)*Math.sin(decR) - Math.sin(latR)*Math.cos(decR)*Math.cos(haR);
+    const az = norm360(deg(Math.atan2(y, x)));
+
+    return { az, alt };
+  }
+</script>
+
+</body>
+</html>
